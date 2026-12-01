@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Equipment Manager Plus
+## Notes: Makes the game's Equipment Manager better: shows which items a set is missing, and lets you put your sets in your own order.
+## Author: Josh
+## Version: @project-version@
+## SavedVariablesPerCharacter: EquipmentManagerPlusCharDB
+## IconTexture: Interface\Icons\INV_Chest_Chain
+
+# Load order matters: a file can only use, as it loads, files above it.
+# Each module has its own folder (docs/architecture.md).
+Core\Core.lua
+Core\Sets.lua
+SetOrder\SetOrder.lua
+SetOrder\OrderMenu.lua
+MissingItems\MissingTooltip.lua
+MissingItems\EquipReport.lua
