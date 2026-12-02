@@ -109,31 +109,80 @@ FILTER = "Filter"
 function FrameMethods:SetupMenu(generator) self.__menu = generator end
 function FrameMethods:SetIsDefaultCallback(fn) self.__isDefault = fn end
 function FrameMethods:SetDefaultCallback(fn) self.__default = fn end
--- MenuUtil.CreateContextMenu keeps its generator in stub.menu.
+-- Menu.ModifyMenu: another addon's (or our) callbacks for a menu's tag,
+-- run after its generator, as Blizzard_Menu does. How an addon adds to the
+-- game's own menus.
+local menuModifiers = {}
+Menu = {
+    ModifyMenu = function(tag, fn)
+        menuModifiers[tag] = menuModifiers[tag] or {}
+        table.insert(menuModifiers[tag], fn)
+    end,
+}
+-- A menu description as a generator fills it: its elements in order, each
+-- { text, enabled, ... }, a divider as { divider = true }.
+local function MenuDescription()
+    local root = { items = {} }
+    local function Add(item)
+        item.enabled = true
+        function item:SetEnabled(enabled) self.enabled = enabled end
+        table.insert(root.items, item)
+        return item
+    end
+    function root:SetTag(tag) self.tag = tag end
+    function root:CreateButton(text, fn) return Add({ text = text, fn = fn }) end
+    function root:CreateCheckbox(text, isSelected, setSelected)
+        return Add({ text = text, checked = isSelected, toggle = setSelected })
+    end
+    function root:CreateRadio(text, isSelected, setSelected, data)
+        return Add({ text = text, radio = true,
+            checked = function() return isSelected(data) end, toggle = function() setSelected(data) end })
+    end
+    function root:CreateTitle(text) return Add({ text = text, title = true }) end
+    function root:CreateDivider() return Add({ divider = true }) end
+    return root
+end
+-- MenuUtil.CreateContextMenu keeps its generator in stub.menu (for
+-- stub.Menu), and builds it at once, as the game does: the generator, then
+-- the callbacks for its tag. The built description is stub.contextMenu.
 MenuUtil = {
     CreateContextMenu = function(owner, generator)
         local menu = CreateFrame("Frame")
         menu.owner, menu.generator = owner, generator
         menu.__point = { "CURSOR" }
         stub.menu = menu
+        local root = MenuDescription()
+        generator(owner, root)
+        for _, fn in ipairs(root.tag and menuModifiers[root.tag] or {}) do
+            fn(owner, root, nil)
+        end
+        stub.contextMenu = root
         return menu
     end,
 }
+-- The last context menu's element with this text, or nil (its fn clicks it).
+function stub.MenuItem(text)
+    for _, item in ipairs(stub.contextMenu and stub.contextMenu.items or {}) do
+        if item.text == text then return item end
+    end
+end
+-- The last context menu's elements as text: "-" a divider, (text) grayed out.
+function stub.MenuTexts()
+    local out = {}
+    for _, item in ipairs(stub.contextMenu and stub.contextMenu.items or {}) do
+        out[#out + 1] = item.divider and "-" or (item.enabled and item.text or "(" .. item.text .. ")")
+    end
+    return out
+end
 function stub.Menu(dropdown)
-    local items = {}
-    local root = {
-        CreateCheckbox = function(_, text, isSelected, setSelected)
-            items[#items + 1] = { text = text, checked = isSelected, toggle = setSelected }
-        end,
-        CreateTitle = function(_, text) items[#items + 1] = { text = text, title = true } end,
-        CreateRadio = function(_, text, isSelected, setSelected, data)
-            items[#items + 1] = { text = text, radio = true,
-                checked = function() return isSelected(data) end, toggle = function() setSelected(data) end }
-        end,
-        CreateDivider = function() end,
-    }
+    local root = MenuDescription()
     local generator = dropdown and dropdown.__menu or stub.menu.generator
     generator(dropdown, root)
+    -- Dividers left out, as before: tests count and index the real items.
+    local items = {}
+    for _, item in ipairs(root.items) do
+        if not item.divider then items[#items + 1] = item end
+    end
     return items
 end
 -- Typing into an edit box: its text changes and OnTextChanged fires.
@@ -428,7 +477,7 @@ end
 -- Equipment Manager Plus: the game's Equipment Manager, set tooltips and menus,
 -- shaped like Forever's own code (Blizzard_UIPanels_Game, Camelot\
 -- PaperDollFrame.lua; Blizzard_SharedXMLGame, Tooltip\TooltipDataHandler.lua;
--- Blizzard_Menu; build 1.60.1) but written for the tests.
+-- build 1.60.1) but written for the tests. Menus are the template's.
 -- =============================================================================
 stub.sets = {}        -- setID -> { name, icon, items = { [slot] = itemID }, locations = { [slot] = n }, spec }
 stub.setIDs = {}      -- the game's order of set IDs (GetEquipmentSetIDs)
@@ -570,58 +619,6 @@ function stub.TooltipText()
     local out = {}
     for _, line in ipairs(GameTooltip.lines) do
         table.insert(out, line.right and (line.left .. " | " .. line.right) or line.left)
-    end
-    return out
-end
-
--- Context menus, as Blizzard_Menu: the generator fills a root description at
--- once; then the callbacks for its tag (Menu.ModifyMenu) run with the owner
--- and the root. The built root is stub.contextMenu.
-local modifiers = {}
-Menu = {
-    ModifyMenu = function(tag, fn)
-        modifiers[tag] = modifiers[tag] or {}
-        table.insert(modifiers[tag], fn)
-    end,
-}
-
-local function Description()
-    local root = { items = {} }
-    function root:SetTag(tag) self.tag = tag end
-    function root:CreateDivider() table.insert(self.items, { divider = true }) end
-    function root:CreateButton(text, fn)
-        local button = { text = text, fn = fn, enabled = true }
-        function button:SetEnabled(enabled) self.enabled = enabled end
-        table.insert(self.items, button)
-        return button
-    end
-    return root
-end
-
-local templateContextMenu = MenuUtil.CreateContextMenu
-MenuUtil.CreateContextMenu = function(owner, generator)
-    local menu = templateContextMenu(owner, generator)
-    local root = Description()
-    generator(owner, root)
-    for _, fn in ipairs(root.tag and modifiers[root.tag] or {}) do
-        fn(owner, root, nil)
-    end
-    stub.contextMenu = root
-    return menu
-end
-
--- A context menu item by its text (nil if it isn't there).
-function stub.MenuItem(text)
-    for _, item in ipairs(stub.contextMenu and stub.contextMenu.items or {}) do
-        if item.text == text then return item end
-    end
-end
-
--- The context menu's items: "-" a divider, (text) grayed out.
-function stub.MenuTexts()
-    local out = {}
-    for _, item in ipairs(stub.contextMenu.items) do
-        table.insert(out, item.divider and "-" or (item.enabled and item.text or "(" .. item.text .. ")"))
     end
     return out
 end

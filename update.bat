@@ -9,7 +9,7 @@ rem Stops without deploying if git fails, such as a merge conflict.
 cd /d "%~dp0"
 call :colors
 call :header update
-set "VP_UPDATING=1"
+set "EQUIPMENTMANAGERPLUS_UPDATING=1"
 
 git fetch --quiet origin --tags
 if errorlevel 1 goto :fetchfailed

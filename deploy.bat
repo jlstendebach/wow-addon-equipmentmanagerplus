@@ -14,7 +14,7 @@ rem parentheses in it, which would end a block early.
 
 call :colors
 rem update.bat prints its own header and calls this for the rest.
-if not defined VP_UPDATING call :header deploy
+if not defined EQUIPMENTMANAGERPLUS_UPDATING call :header deploy
 
 set "ADDONS="
 if exist "%~dp0deploy.local.bat" call "%~dp0deploy.local.bat"
