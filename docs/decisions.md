@@ -107,10 +107,12 @@ idea isn't tried again by accident.
 
 ## Open items
 
-- **Unconfirmed in game** (2026-12-01, first version): everything. In
-  particular: the moves appear in the gear menu; the list follows them
-  straight away and after reopening, equipping and scrolling; no "Interface
-  action blocked" after reordering (taint); the tooltip lines, their colors
+- **Seen in game** (Josh, 2026-12-02): reordering works: the moves in the
+  gear menu, and the list following them.
+- **Unconfirmed in game** (2026-12-01, first version): the order holding
+  after reopening the window, equipping, scrolling and logging out; no
+  "Interface action blocked" after reordering (taint), including later in
+  combat; the tooltip lines, their colors
   and slot names (`FINGER0SLOT` and friends exist in Forever?); whether an
   item in the bank is reported by `GetItemLocations` as in the bank or as
   missing; whether `EQUIPMENT_SWAP_FINISHED` fires (with the set's ID) when
