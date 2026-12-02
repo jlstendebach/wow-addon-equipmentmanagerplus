@@ -15,10 +15,21 @@ idea isn't tried again by accident.
   (Equipment Forever) were looked at and passed over: they bring their own
   sets, windows and automation. So the sets stay the game's, and the addon
   only adds to the game's own list, tooltip and menu.
-- **Built like Vendor Profit** (Josh, 2026-12-01): the same repository
-  layout, docs, module rules, tests, deploy and release workflow
-  (`wow-addon-vendorprofit/docs/addon-playbook.md`), scaled down. No events
-  bus yet: nothing needs one.
+- **Built the shared way** (Josh, 2026-12-01; moved 2026-12-02): the
+  repository layout, docs, module rules, tests, deploy and release workflow
+  of `wow-addon-development` (`playbook.md`, `forever-notes.md`,
+  `ui-principles.md`). First built from Vendor Profit's copies; on
+  2026-12-02 the tooling, the events bus, the slash command, the test
+  harness and the stub's base were brought in line with
+  `wow-addon-development/template/` (generated with `new-addon.py`), so
+  future template changes apply cleanly. Vendor Profit stays the worked
+  example.
+- **The events bus is there, empty** (2026-12-02): the template's bus and
+  its tests, with no events yet. Each feature listens to the game's own
+  events (`EQUIPMENT_SETS_CHANGED`, `EQUIPMENT_SWAP_FINISHED`) and nothing
+  has news for another module.
+- **`/emp` says the version** (2026-12-02), as the template's does: the
+  addon has no window to open, and it shows which deploy is in game.
 - **Forever's own interface code is the reference** (2026-12-01). It's
   published on github.com/Gethe/wow-ui-source, branch `forever` (Forever's
   files are under `Camelot\`; build 1.60.1 when this was written). Both

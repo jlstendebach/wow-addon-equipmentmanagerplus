@@ -5,6 +5,8 @@ An addon for World of Warcraft: Forever that makes the game's own Equipment Mana
 - **Missing items:** a set's tooltip lists the items it can't put on, each with its slot: those **missing** (sold, mailed, destroyed, or somewhere the game can't find) and those **in your bank**. The game's own tooltip only says something is missing. After you equip a set, a line in chat says the same.
 - **Your own order:** each set's gear menu gets **Move Up**, **Move Down**, **Move to Top** and **Move to Bottom**. The list keeps your order from then on, for that character.
 
+`/emp` says which version is installed.
+
 ## Install
 
 Download the latest `EquipmentManagerPlus-<version>.zip` from the repository's **Releases** and unzip it into `World of Warcraft\_forever_\Interface\AddOns\`. Or copy the `EquipmentManagerPlus` folder there yourself. Everything in it is the addon. Everything outside it (this README, `tests/`, `scripts/`, `.github/`) is for development only.
@@ -70,7 +72,8 @@ Files, one folder per module (`docs/architecture.md`), in `EquipmentManagerPlus/
 
 | File | What it does |
 | --- | --- |
-| `Core.lua` | The in-game text, chat, running the addon's code safely from the game's hooks, and slot names |
+| `Core.lua` | The in-game text, the version and `/emp`, chat, running the addon's code safely from the game's hooks, and slot names |
+| `Events.lua` | The events bus: how modules tell each other news without calling each other (`docs/architecture.md`); no events yet |
 | `Sets.lua` | Which of a set's items it can't put on (missing or in the bank), and items' links and icons once the game has them |
 
 **`SetOrder/`**: your own order for your sets.

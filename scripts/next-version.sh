@@ -4,8 +4,8 @@
 # Prints "<version> <last tag or none>" and exits 0 when there's something to
 # release, or prints nothing and exits 0 when there isn't.
 #
-# Only commits that changed EquipmentManagerPlus/ count. Their types decide
-# the bump, the biggest wins:
+# Only commits that changed EquipmentManagerPlus/ count. Their types decide the bump,
+# the biggest wins:
 #   feat!: ... or BREAKING CHANGE in the body      major  1.4.2 -> 2.0.0
 #   feat: ...                                        minor  1.4.2 -> 1.5.0
 #   anything else (fix, perf, refactor, docs, ...)   patch  1.4.2 -> 1.4.3

@@ -9,6 +9,7 @@
 # Load order matters: a file can only use, as it loads, files above it.
 # Each module has its own folder (docs/architecture.md).
 Core\Core.lua
+Core\Events.lua
 Core\Sets.lua
 SetOrder\SetOrder.lua
 SetOrder\OrderMenu.lua
