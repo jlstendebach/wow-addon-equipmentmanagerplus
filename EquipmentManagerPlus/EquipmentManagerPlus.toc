@@ -14,4 +14,3 @@ Core\Sets.lua
 SetOrder\SetOrder.lua
 SetOrder\OrderMenu.lua
 MissingItems\MissingTooltip.lua
-MissingItems\EquipReport.lua

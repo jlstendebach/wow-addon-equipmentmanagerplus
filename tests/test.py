@@ -71,7 +71,7 @@ check("version read from the .toc", ev("EquipmentManagerPlus.VERSION") == TOC_VE
 check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
 check("loads with no errors", ev("#__stub.errors") == 0)
 check("files loaded in toc order", FILES == ["Core/Core.lua", "Core/Events.lua", "Core/Sets.lua", "SetOrder/SetOrder.lua",
-      "SetOrder/OrderMenu.lua", "MissingItems/MissingTooltip.lua", "MissingItems/EquipReport.lua"])
+      "SetOrder/OrderMenu.lua", "MissingItems/MissingTooltip.lua"])
 
 # --- The slash command -----------------------------------------------------------
 run('SlashCmdList.EQUIPMENTMANAGERPLUS("")')
@@ -91,7 +91,11 @@ __stub.AddItem(200, "Band of Accuria")
 __stub.AddItem(300, "Hand of Justice")
 __stub.AddItem(400, "Ironfoe")
 '''
-PVP = '__stub.AddSet(%d, "%s", { [1] = 100, [11] = 200, [13] = 300 }, { [1] = __stub.PLAYER + 1, [4] = 1, [11] = -1, [13] = __stub.BANK + 40, [19] = 0 })'
+# As the game reports them (seen 2026-12-02): the shirt, ranged and tabard
+# slots ignored (reported as missing, with an item ID that isn't an item),
+# and the trinket, in the bank, reported as missing too while away from it.
+PVP = ('__stub.bank[300] = 1; __stub.AddSet(%d, "%s", { [1] = 100, [11] = 200, [13] = 300 }, '
+       '{ [1] = __stub.PLAYER + 1, [11] = -1, [13] = -1 }, nil, { [4] = true, [18] = true, [19] = true })')
 WHOLE = '__stub.AddSet(%d, "%s", { [16] = 400 }, { [16] = __stub.BAGS + 5 })'
 
 
@@ -113,6 +117,17 @@ check("slot names in gray", values(ev("GameTooltip.lines[5].rightColor")) == [0.
 
 run("__stub.HoverRow('Dungeon')")
 check("a set with everything to hand: just the game's lines", values(ev("__stub.TooltipText()")) == ["Dungeon"])
+
+# The game placing an item in the bank (its location says so, as it may at
+# the bank): in the bank too.
+run('__stub.AddSet(2, "Bank", { [13] = 300 }, { [13] = __stub.BANK + 40 }); __stub.ShowPane(); __stub.HoverRow("Bank")')
+check("an item the game places in the bank: In your bank", values(ev("__stub.TooltipText()"))[1:] == [" ", "In your bank:", "|T1300:0|t %s | Trinket" % ev("__stub.Link(300)")])
+# Gone from the bank since your last visit there: missing.
+run('__stub.bank[300] = nil; __stub.HoverRow("PvP")')
+check("a missing item you have no copy of in the bank: Missing, not In your bank",
+      "In your bank:" not in values(ev("__stub.TooltipText()")) and values(ev("__stub.TooltipText()")).count("Missing:") == 1
+      and len(values(ev("__stub.TooltipText()"))) == 6)
+run('__stub.bank[300] = 1')
 
 # A slot the game says is missing but not what it held.
 run('__stub.sets[1].locations[17] = -1; __stub.HoverRow("Dungeon")')
@@ -140,38 +155,7 @@ run('__stub.items["item:200"].cached = false; __stub.HoverRow("PvP"); __stub.Hov
 check("...or after it moved on to another set: not drawn again", ev("__stub.rebuilds") == 1
       and values(ev("__stub.TooltipText()")) == ["Dungeon"])
 
-# The set on an action button: its tooltip comes from the action.
-run, ev = client()
-run(ITEMS + PVP % (0, "PvP") + '; __stub.actions[1] = 0; GameTooltip:SetAction(1)')
-check("a set on an action button: listed too", "Missing:" in values(ev("__stub.TooltipText()")))
-# An id that's another set's (one that's missing something too): its items
-# would be wrong here, so nothing is added.
-run('__stub.AddSet(1, "Dungeon", { [16] = 400 }, { [16] = -1 }); __stub.actionDataID = function() return 1 end; GameTooltip:SetAction(1)')
-check("...but not when the tooltip's id is another set's (the title doesn't match)",
-      values(ev("__stub.TooltipText()")) == ["PvP", "Items missing"])
 check("no errors from tooltips", ev("#__stub.errors") == 0)
-
-# =============================================================================
-# Missing items: chat after equipping
-# =============================================================================
-run, ev = client()
-run(ITEMS + PVP % (0, "PvP") + "; " + WHOLE % (1, "Dungeon"))
-run('__stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 0)')
-chat = values(ev("__stub.printed"))
-check("equipping a set that's missing items: says which, and which are in the bank",
-      chat == ["|cffffd100Equipment Manager Plus:|r PvP is missing %s." % ev("__stub.Link(200)"),
-               "|cffffd100Equipment Manager Plus:|r PvP needs %s from your bank." % ev("__stub.Link(300)")])
-run('__stub.printed = {}; __stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 1)')
-check("...nothing for a set that put everything on", len(values(ev("__stub.printed"))) == 0)
-run('__stub.Fire("EQUIPMENT_SWAP_FINISHED", false, nil); __stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 9)')
-check("...nor for a swap without a set, or a set deleted since", len(values(ev("__stub.printed"))) == 0)
-run('__stub.items["item:200"].cached = false; __stub.items["item:300"].cached = false; __stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 0)')
-check("item info not here yet: waits rather than saying half", len(values(ev("__stub.printed"))) == 0)
-run('__stub.LoadItem("item:200"); __stub.RunTimers()')
-check("...still waiting for the rest", len(values(ev("__stub.printed"))) == 0)
-run('__stub.LoadItem("item:300"); __stub.RunTimers()')
-check("...then says it, once", len(values(ev("__stub.printed"))) == 2 and "PvP is missing" in ev("__stub.printed[1]"))
-check("no errors from the chat report", ev("#__stub.errors") == 0)
 
 # =============================================================================
 # Set order

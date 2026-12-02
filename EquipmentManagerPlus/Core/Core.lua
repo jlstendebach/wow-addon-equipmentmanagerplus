@@ -1,7 +1,7 @@
 -- Equipment Manager Plus: what every part of the addon shares. The in-game
--- text (L), the version and the slash command, chat messages, running our
--- code from the game's hooks without breaking the game's own, and the names
--- of equipment slots.
+-- text (L), the version and the slash command, running our code from the
+-- game's hooks without breaking the game's own, and the names of equipment
+-- slots.
 
 local ADDON_NAME, ns = ...
 
@@ -25,11 +25,6 @@ EquipmentManagerPlus.L = {
     LOADING = "Loading...",
     UNKNOWN_ITEM = "Unknown item",
 
-    -- Chat, after equipping a set.
-    CHAT_PREFIX = "|cffffd100Equipment Manager Plus:|r ",
-    EQUIPPED_MISSING = "%s is missing %s.",
-    EQUIPPED_IN_BANK = "%s needs %s from your bank.",
-
     -- A set's gear menu.
     MOVE_UP = "Move Up",
     MOVE_DOWN = "Move Down",
@@ -38,11 +33,6 @@ EquipmentManagerPlus.L = {
 }
 
 local L = EquipmentManagerPlus.L
-
--- A line in chat, after the addon's name.
-function EquipmentManagerPlus.Print(text)
-    print(L.CHAT_PREFIX .. text)
-end
 
 -- /emp: says the version (the addon has no window to open).
 SLASH_EQUIPMENTMANAGERPLUS1 = "/emp"

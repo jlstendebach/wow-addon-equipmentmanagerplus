@@ -503,8 +503,16 @@ end
 -- (player, bags or bank).
 stub.PLAYER, stub.BAGS, stub.BANK = 0x00100000, 0x00200000, 0x00400000
 
-function stub.AddSet(setID, name, items, locations, spec)
-    stub.sets[setID] = { name = name, icon = 132000 + setID, items = items or {}, locations = locations or {}, spec = spec }
+-- ignored: { [slot] = true } for the slots the set ignores. Seen in game
+-- (2026-12-02): the game reports those as missing (-1) with an item ID that
+-- isn't an item, not as the ignored value (1) its constants name.
+function stub.AddSet(setID, name, items, locations, spec, ignored)
+    stub.sets[setID] = { name = name, icon = 132000 + setID, items = items or {}, locations = locations or {}, spec = spec,
+        ignored = ignored or {} }
+    for slot in pairs(stub.sets[setID].ignored) do
+        stub.sets[setID].items[slot] = 1
+        stub.sets[setID].locations[slot] = -1
+    end
     table.insert(stub.setIDs, setID)
 end
 
@@ -527,6 +535,7 @@ C_EquipmentSet = {
     GetEquipmentSetAssignedSpec = function(setID) return stub.sets[setID] and stub.sets[setID].spec end,
     GetItemIDs = function(setID) return stub.sets[setID] and Copy(stub.sets[setID].items) end,
     GetItemLocations = function(setID) return stub.sets[setID] and Copy(stub.sets[setID].locations) end,
+    GetIgnoredSlots = function(setID) return stub.sets[setID] and Copy(stub.sets[setID].ignored) end,
     GetEquipmentSetInfo = function(setID)
         local set = stub.sets[setID]
         if set == nil then return nil end
@@ -537,6 +546,13 @@ C_EquipmentSet = {
         return set.name, set.icon, setID, false, 0, 0, 0, lost, 0
     end,
 }
+
+-- What's in the bank, as of the last visit: itemID -> count. GetItemCount
+-- adds it when asked to include the bank.
+stub.bank = {}
+C_Item.GetItemCount = function(id, includeBank)
+    return (stub.bags[id] or 0) + (includeBank and stub.bank[id] or 0)
+end
 
 -- The game's unpacking of a location: only whether it's in the bank.
 function EquipmentManager_GetLocationData(location)
@@ -576,16 +592,9 @@ local function SetData(setID, id)
     return data
 end
 
--- Getters, as C_TooltipInfo's: an action slot can hold a set (stub.actions),
--- and stub.actionDataID says what its tooltip data's id holds.
-stub.actions = {}
-stub.actionDataID = function(setID) return setID end
+-- Getters, as C_TooltipInfo's.
 local getters = {
     GetEquipmentSet = function(setID) return SetData(setID, nil) end,
-    GetAction = function(slot)
-        local setID = stub.actions[slot]
-        return setID and SetData(setID, stub.actionDataID(setID))
-    end,
 }
 
 function GameTooltip:ProcessInfo(info)
@@ -607,7 +616,6 @@ function GameTooltip:ProcessInfo(info)
 end
 
 function GameTooltip:SetEquipmentSet(setID) return self:ProcessInfo({ getterName = "GetEquipmentSet", getterArgs = { setID } }) end
-function GameTooltip:SetAction(slot) return self:ProcessInfo({ getterName = "GetAction", getterArgs = { slot } }) end
 function GameTooltip:RebuildFromTooltipInfo()
     stub.rebuilds = stub.rebuilds + 1
     local info = self:GetPrimaryTooltipInfo()

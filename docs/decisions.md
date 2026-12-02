@@ -26,8 +26,8 @@ idea isn't tried again by accident.
   example.
 - **The events bus is there, empty** (2026-12-02): the template's bus and
   its tests, with no events yet. Each feature listens to the game's own
-  events (`EQUIPMENT_SETS_CHANGED`, `EQUIPMENT_SWAP_FINISHED`) and nothing
-  has news for another module.
+  events (`EQUIPMENT_SETS_CHANGED`) and nothing has news for another
+  module.
 - **`/emp` says the version** (2026-12-02), as the template's does: the
   addon has no window to open, and it shows which deploy is in game.
 - **Forever's own interface code is the reference** (2026-12-01). It's
@@ -43,29 +43,41 @@ idea isn't tried again by accident.
   that's where the list goes. Each item shows its icon, its link (in its
   quality's color) and its slot on the right, so two missing rings are told
   apart.
-- **Missing and in the bank are separate** (2026-12-01): the game's
-  locations say which. An item in the bank isn't lost, it just can't be put
-  on from here: telling them apart says whether to go looking or go to the
-  bank. Ignored and empty slots aren't listed: the set doesn't want them.
+- **Missing and in the bank are separate** (2026-12-01): an item in the
+  bank isn't lost, it just can't be put on from here: telling them apart
+  says whether to go looking or go to the bank. Ignored and empty slots
+  aren't listed: the set doesn't want them.
+- **Don't trust the locations for ignored slots or the bank** (bug,
+  2026-12-02). Seen in game: a set's ignored slots (shirt, ranged, tabard)
+  were listed as Missing, each *Loading...* for good, and an item in the
+  bank was listed as Missing too. Cause: the first version trusted the
+  game's constants (`GetItemLocations` says 1 for an ignored slot), but the
+  game reports ignored slots as -1, missing, with an item ID that isn't an
+  item (so its name never loads), and a banked item as -1 while you're away
+  from the bank. Now ignored slots come from
+  `C_EquipmentSet.GetIgnoredSlots` (what the game's own PaperDollFrame
+  reads), and a -1 item you have a copy of in the bank (`GetItemCount`
+  with the bank, as of your last visit) is listed as In your bank. Josh
+  didn't mind the bank part much; kept because it's small and it's what
+  the heading promised.
 - **A tooltip post-call, not a hook on SetEquipmentSet** (2026-12-01).
   Forever's tooltips are built by `TooltipDataHandler`, which also rebuilds
   a tooltip by itself (`TOOLTIP_DATA_UPDATE`) without calling
   `SetEquipmentSet` again: lines added by a hook on it would vanish then.
   `TooltipDataProcessor.AddTooltipPostCall` runs on every build.
-- **Which set a tooltip shows** (2026-12-01): from the Equipment Manager,
-  `SetEquipmentSet(setID)`'s argument, read from the tooltip's info (certain,
-  from the game's code). Shown another way (a set on an action button), the
-  data's `id` is used only when the tooltip's title is that set's name,
-  since what `id` holds there isn't confirmed: a wrong guess would list
-  another set's items.
+- **Which set a tooltip shows** (2026-12-01): `SetEquipmentSet(setID)`'s
+  argument, read from the tooltip's info (certain, from the game's code).
+- **Not on action buttons** (Josh, 2026-12-02): a set's tooltip on an action
+  button got the lines too, when its data's `id` matched the set's name;
+  dropped as not needed.
 - **Item names not loaded yet** (2026-12-01): *Loading...* in their place,
   then the tooltip is drawn again once, after the batch arrives, and only if
   it still shows the same thing (not after it closed or moved on).
-- **A chat line after equipping too** (2026-12-01): equipping a set with
-  missing items is the other moment the game says only that something's
-  missing. Said once per equip, after every item's name has loaded, and
-  nothing when everything went on. Armor left in the bags because of combat
-  isn't missing, so it isn't mentioned. Easy to drop if it's noise.
+- **No chat line after equipping** (Josh, 2026-12-02). The first version
+  said in chat what an equipped set couldn't put on
+  (`EQUIPMENT_SWAP_FINISHED`). Nothing showed in game, and Josh doesn't
+  need it: removed rather than debugged. If it's wanted again, first find
+  out whether that event fires at all (and with the set's ID) on Forever.
 
 ## Set order
 
@@ -101,20 +113,21 @@ idea isn't tried again by accident.
 - **Taint** (2026-12-01): writing into the game's list makes those entries
   "tainted" (written by an addon). The game reads them only on later updates
   of that list, which nothing protected depends on, and makes a fresh,
-  clean list whenever the window opens. Believed safe; unconfirmed in game.
+  clean list whenever the window opens. No blocked actions seen in game so
+  far (2026-12-02).
 - **Per character** (2026-12-01): sets belong to the character, so the order
   is saved in `EquipmentManagerPlusCharDB`.
 
 ## Open items
 
-- **Unconfirmed in game** (2026-12-01, first version): everything. In
-  particular: the moves appear in the gear menu; the list follows them
-  straight away and after reopening, equipping and scrolling; no "Interface
-  action blocked" after reordering (taint); the tooltip lines, their colors
-  and slot names (`FINGER0SLOT` and friends exist in Forever?); whether an
-  item in the bank is reported by `GetItemLocations` as in the bank or as
-  missing; whether `EQUIPMENT_SWAP_FINISHED` fires (with the set's ID) when
-  a set couldn't put everything on; and whether a set on an action button
-  gets the lines.
+- **Seen in game** (Josh, 2026-12-02): reordering works: the moves in the
+  gear menu, the list following them, and the order holding (reopening,
+  equipping, logging out). No "Interface action blocked" seen since; keep
+  an eye out for one naming the addon, in combat especially, as taint can
+  show up late.
+- **Seen in game** (Josh, 2026-12-02): the Missing lines, with icon, link
+  and slot name (a sold bracer, a banked chest).
+- **Unconfirmed in game** (2026-12-02): the fix for ignored slots (not
+  listed) and for banked items (under In your bank, in gold).
 - **The order is per PC.** WoW's saved variables are local, so on a second
   PC the list starts in the game's order until sets are moved there too.
