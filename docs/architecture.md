@@ -5,10 +5,11 @@ modules may talk to each other. Read it before adding a file, moving code
 between files, or making one part of the addon use another.
 
 Why individual features are the way they are lives in `decisions.md`. This
-file is only about structure. It follows Vendor Profit's
-(`wow-addon-vendorprofit/docs/addon-playbook.md`), scaled down: the addon
-is small, but it has the same layers and rules from the start, so it can
-grow without tangling.
+file is only about structure. The tests read it (the public API list and
+the events table) and check the code against it, so keep it in step. The
+method is the playbook's (`wow-addon-development/playbook.md`,
+"Architecture"): the addon is small, but it has the same layers and rules
+from the start, so it can grow without tangling.
 
 ## Layers
 
@@ -20,8 +21,9 @@ grow without tangling.
 
 - **Features** are what a player sees: each adds to the game's own
   Equipment Manager. The addon has no window of its own.
-- **Core**: the in-game text, chat, running our code from the game's hooks
-  safely, slot names, and what the game knows about a set's items.
+- **Core**: the in-game text, the version and slash command, chat, the
+  events bus, running our code from the game's hooks safely, slot names,
+  and what the game knows about a set's items.
 
 ## The rules
 
@@ -30,10 +32,10 @@ grow without tangling.
 2. **Across only through an API, never in a circle.** One feature may call
    another feature's public API along a link listed here. None today: a new
    one needs a line here, and must not close a loop.
-3. **News goes up as events.** There's no events bus yet: nothing needs one.
-   When a lower layer first has news for a feature, copy Vendor Profit's
-   (`Core/Events.lua`, with its catalogue and tests) rather than having Core
-   call up.
+3. **News goes up as events.** What a lower layer, or a feature with no
+   link, needs to hear about is an event on the bus (`Core/Events.lua`;
+   "Events" below), never a call up. The catalogue is empty so far: each
+   feature listens to the game's own events directly.
 4. **Each module owns its saved data.** Only the owning module reads or
    writes its keys of `EquipmentManagerPlusCharDB` (see the table below).
    Others ask through its API.
@@ -42,7 +44,8 @@ grow without tangling.
    the addon's own table, which is private: each file gets it from the
    addon's namespace (`local EquipmentManagerPlus = ns.EquipmentManagerPlus`),
    and there's no global `EquipmentManagerPlus`. The addon's only global is
-   its saved variable (a test checks).
+   what the game needs by name: its saved variable and the slash command
+   (a test checks).
 6. **The game's code is read, never changed.** Features hook the game's
    functions after they run (`hooksecurefunc`), add to its menus
    (`Menu.ModifyMenu`) and tooltips (`TooltipDataProcessor`), each wrapped
@@ -55,7 +58,8 @@ grow without tangling.
    modules and checks each: the layers, the allowed links between features,
    and the target module's public API (listed below; the test reads that
    list, and checks each name on it exists), and uses of the addon's own
-   table (`EquipmentManagerPlus.X`), which only Core fills.
+   table (`EquipmentManagerPlus.X`), which only Core fills; and that every
+   event is in the catalogue and is both sent and heard.
 
 ## Modules
 
@@ -63,7 +67,7 @@ grow without tangling.
 |---|---|---|---|
 | **Set Order** | `SetOrder/`: SetOrder (the order), OrderMenu (the list and the gear menu) | `order` | `PaperDollEquipmentManagerPane_Update`, the `MENU_PAPERDOLL_FRAME` menu, `EQUIPMENT_SETS_CHANGED` |
 | **Missing Items** | `MissingItems/`: MissingTooltip, EquipReport | none | equipment set tooltips (post-call), `EQUIPMENT_SWAP_FINISHED` |
-| **Core** | `Core/`: Core, Sets | none | none |
+| **Core** | `Core/`: Core, Events, Sets | none | none |
 
 ## Public APIs
 
@@ -74,7 +78,7 @@ when another module needs it, after checking it belongs in the API (a
 question about the module's data, or an action on it) rather than reaching
 into how the module works.
 
-- **Core**: `EquipmentManagerPlus.L`, `EquipmentManagerPlus.Print`, `EquipmentManagerPlus.Safe`, `EquipmentManagerPlus.SlotName`, `Sets.ItemInfo`, `Sets.Unavailable`
+- **Core**: `EquipmentManagerPlus.L`, `EquipmentManagerPlus.Print`, `EquipmentManagerPlus.Safe`, `EquipmentManagerPlus.SlotName`, `Events.Listen`, `Events.Send`, `Events.Unlisten`, `Sets.ItemInfo`, `Sets.Unavailable`
 - **Set Order**: none
 - **Missing Items**: none
 
@@ -82,6 +86,16 @@ into how the module works.
 module table: Core's shared helpers. Only Core puts names there, and the
 test checks other modules' uses of them against this list like any other
 call.
+
+## Events
+
+Names are past tense: something that happened. Delivery is immediate, in
+the order listeners started listening; a listener's error is reported and
+doesn't stop the others. Add an event here when you add one to
+`Events.KNOWN`.
+
+| Event | Sent by | Arguments | When |
+|---|---|---|---|
 
 ## The game's code we rely on
 

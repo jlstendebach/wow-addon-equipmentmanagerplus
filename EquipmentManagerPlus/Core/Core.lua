@@ -1,18 +1,24 @@
 -- Equipment Manager Plus: what every part of the addon shares. The in-game
--- text (L), chat messages, running our code from the game's hooks without
--- breaking the game's own, and the names of equipment slots.
+-- text (L), the version and the slash command, chat messages, running our
+-- code from the game's hooks without breaking the game's own, and the names
+-- of equipment slots.
 
 local ADDON_NAME, ns = ...
 
 -- The addon's table, private to its files (each gets it from ns): no global,
 -- so no other addon or macro can reach into it (docs/architecture.md, rule
--- 5). The only global is the saved variable, which the game needs by name.
+-- 5). The only globals are what the game needs by name: the saved variable
+-- and the slash command.
 local EquipmentManagerPlus = {}
 ns.EquipmentManagerPlus = EquipmentManagerPlus
 
 EquipmentManagerPlus.VERSION = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
 
+-- Every piece of text shown in game. Each one is used somewhere (a test
+-- checks); take one out when nothing uses it any more.
 EquipmentManagerPlus.L = {
+    VERSION = "|cffffd100Equipment Manager Plus|r %s",
+
     -- A set's tooltip: what it can't put on.
     MISSING = "Missing:",
     IN_BANK = "In your bank:",
@@ -35,7 +41,13 @@ local L = EquipmentManagerPlus.L
 
 -- A line in chat, after the addon's name.
 function EquipmentManagerPlus.Print(text)
-    DEFAULT_CHAT_FRAME:AddMessage(L.CHAT_PREFIX .. text)
+    print(L.CHAT_PREFIX .. text)
+end
+
+-- /emp: says the version (the addon has no window to open).
+SLASH_EQUIPMENTMANAGERPLUS1 = "/emp"
+SlashCmdList.EQUIPMENTMANAGERPLUS = function()
+    print(string.format(L.VERSION, tostring(EquipmentManagerPlus.VERSION)))
 end
 
 -- fn wrapped for the game to call (a hook, a menu callback): an error in it
