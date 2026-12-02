@@ -9,9 +9,15 @@ local Sets = {}
 EquipmentManagerPlus.Sets = Sets
 
 -- What C_EquipmentSet.GetItemLocations says for a slot (the game's
--- Constants.lua): -1 the set's item is nowhere the game can find (sold,
--- mailed, destroyed), 0 a slot the set keeps empty, 1 a slot it ignores.
--- Anything else is where the item is, packed into one number.
+-- Constants.lua): -1 the set's item isn't on you or in your bags, 0 a slot
+-- the set keeps empty, 1 a slot it ignores. Anything else is where the item
+-- is, packed into one number.
+--
+-- Seen in game (2026-12-02), the game doesn't keep to those: an ignored slot
+-- comes back as -1 (with an item ID that isn't an item), and so does an
+-- item in the bank while you're away from it. So ignored slots are taken
+-- from C_EquipmentSet.GetIgnoredSlots (as the game's own PaperDollFrame
+-- does), and a -1 item you have in the bank is counted as in the bank.
 local ITEM_MISSING = -1
 local EMPTY_SLOT = 0
 local IGNORED_SLOT = 1
@@ -19,6 +25,12 @@ local IGNORED_SLOT = 1
 -- Every equipment slot, head (1) to tabard (19). Read slot by slot, not with
 -- pairs: the game's tables have holes, and pairs has no order.
 local FIRST_SLOT, LAST_SLOT = 1, 19
+
+-- Whether you have the item in the bank, as of your last visit there
+-- (C_Item.GetItemCount counts the bank when asked). Any copy counts.
+local function HaveInBank(itemID)
+    return C_Item.GetItemCount(itemID, true) > C_Item.GetItemCount(itemID)
+end
 
 -- The set's items it can't put on, in slot order:
 -- { missing = { { slot, itemID }, ... }, bank = { ... } }. itemID can be nil
@@ -30,11 +42,15 @@ function Sets.Unavailable(setID)
     if itemIDs == nil or locations == nil then
         return nil
     end
+    local ignored = C_EquipmentSet.GetIgnoredSlots(setID) or {}
     local result = { missing = {}, bank = {} }
     for slot = FIRST_SLOT, LAST_SLOT do
-        local location = locations[slot]
-        if location == ITEM_MISSING then
-            table.insert(result.missing, { slot = slot, itemID = itemIDs[slot] })
+        local location, itemID = locations[slot], itemIDs[slot]
+        if ignored[slot] then
+            -- Not wanted by the set, whatever the location says.
+        elseif location == ITEM_MISSING then
+            local list = itemID and HaveInBank(itemID) and result.bank or result.missing
+            table.insert(list, { slot = slot, itemID = itemID })
         elseif location ~= nil and location ~= EMPTY_SLOT and location ~= IGNORED_SLOT
             -- The game's own unpacking of a location (EquipmentManager.lua).
             and EquipmentManager_GetLocationData(location).isBank then

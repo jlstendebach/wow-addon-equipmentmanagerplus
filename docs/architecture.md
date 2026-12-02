@@ -21,7 +21,7 @@ from the start, so it can grow without tangling.
 
 - **Features** are what a player sees: each adds to the game's own
   Equipment Manager. The addon has no window of its own.
-- **Core**: the in-game text, the version and slash command, chat, the
+- **Core**: the in-game text, the version and slash command, the
   events bus, running our code from the game's hooks safely, slot names,
   and what the game knows about a set's items.
 
@@ -66,7 +66,7 @@ from the start, so it can grow without tangling.
 | Module | Folder and files | Owns saved data | Hooks into the game |
 |---|---|---|---|
 | **Set Order** | `SetOrder/`: SetOrder (the order), OrderMenu (the list and the gear menu) | `order` | `PaperDollEquipmentManagerPane_Update`, the `MENU_PAPERDOLL_FRAME` menu, `EQUIPMENT_SETS_CHANGED` |
-| **Missing Items** | `MissingItems/`: MissingTooltip, EquipReport | none | equipment set tooltips (post-call), `EQUIPMENT_SWAP_FINISHED` |
+| **Missing Items** | `MissingItems/`: MissingTooltip | none | equipment set tooltips (post-call) |
 | **Core** | `Core/`: Core, Events, Sets | none | none |
 
 ## Public APIs
@@ -78,7 +78,7 @@ when another module needs it, after checking it belongs in the API (a
 question about the module's data, or an action on it) rather than reaching
 into how the module works.
 
-- **Core**: `EquipmentManagerPlus.L`, `EquipmentManagerPlus.Print`, `EquipmentManagerPlus.Safe`, `EquipmentManagerPlus.SlotName`, `Events.Listen`, `Events.Send`, `Events.Unlisten`, `Sets.ItemInfo`, `Sets.Unavailable`
+- **Core**: `EquipmentManagerPlus.L`, `EquipmentManagerPlus.Safe`, `EquipmentManagerPlus.SlotName`, `Events.Listen`, `Events.Send`, `Events.Unlisten`, `Sets.ItemInfo`, `Sets.Unavailable`
 - **Set Order**: none
 - **Missing Items**: none
 
@@ -116,7 +116,11 @@ github.com/Gethe/wow-ui-source; the files are under `Camelot\`), build
   `Enum.TooltipDataType.EquipmentSet` tooltip whose info has
   `getterName = "GetEquipmentSet"` and `getterArgs = { setID }`.
 - `C_EquipmentSet.GetItemLocations`: -1 missing, 0 empty, 1 ignored, else a
-  packed location, unpacked by `EquipmentManager_GetLocationData`.
+  packed location, unpacked by `EquipmentManager_GetLocationData`. Seen in
+  game: ignored slots and items in the bank (away from it) come back as -1
+  too, so ignored slots come from `C_EquipmentSet.GetIgnoredSlots`, as the
+  game's own `PaperDollFrame_IgnoreSlotsForSet` reads them, and the bank
+  from `C_Item.GetItemCount(itemID, true)`.
 
 If `PaperDollEquipmentManagerPane_Update` or `_InitButton` is gone, Set
 Order does nothing rather than erroring (tested).

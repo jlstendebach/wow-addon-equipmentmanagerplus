@@ -4,29 +4,21 @@
 --
 -- Added as a post-call for the game's equipment set tooltips
 -- (TooltipDataProcessor), so the lines are there however the tooltip is
--- drawn, including when the game draws it again.
+-- drawn, including when the game draws it again. Only the Equipment
+-- Manager's own tooltips: a set on an action button isn't covered (Josh
+-- doesn't need it, 2026-12-02).
 
 local _, ns = ...
 local EquipmentManagerPlus = ns.EquipmentManagerPlus
 local Sets = EquipmentManagerPlus.Sets
 local L = EquipmentManagerPlus.L
 
--- The set a tooltip shows. The Equipment Manager's rows show it with
--- GameTooltip:SetEquipmentSet(setID), so it's the call's argument. Shown
--- some other way (an action button holding the set), the data's id is
--- taken only when the tooltip's title is that set's name: what id holds
--- there is unconfirmed in game.
-local function ShownSet(tooltip, data)
+-- The set a tooltip shows: the Equipment Manager's rows show it with
+-- GameTooltip:SetEquipmentSet(setID), so it's that call's argument.
+local function ShownSet(tooltip)
     local info = tooltip.GetPrimaryTooltipInfo and tooltip:GetPrimaryTooltipInfo()
     if info and info.getterName == "GetEquipmentSet" and info.getterArgs then
         return info.getterArgs[1]
-    end
-    if data and data.id ~= nil then
-        local name = C_EquipmentSet.GetEquipmentSetInfo(data.id)
-        local title = data.lines and data.lines[1] and data.lines[1].leftText
-        if name ~= nil and name == title then
-            return data.id
-        end
     end
 end
 
@@ -70,8 +62,8 @@ local function AddItems(tooltip, heading, color, items)
     end
 end
 
-local function OnSetTooltip(tooltip, data)
-    local setID = ShownSet(tooltip, data)
+local function OnSetTooltip(tooltip)
+    local setID = ShownSet(tooltip)
     if setID == nil then
         return
     end

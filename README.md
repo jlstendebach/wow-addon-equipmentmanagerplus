@@ -2,7 +2,7 @@
 
 An addon for World of Warcraft: Forever that makes the game's own Equipment Manager (the equipment sets in the character window) better. It adds nothing of its own to look at: your sets stay Blizzard's, and everything here shows up in the game's list, its tooltips and its menus.
 
-- **Missing items:** a set's tooltip lists the items it can't put on, each with its slot: those **missing** (sold, mailed, destroyed, or somewhere the game can't find) and those **in your bank**. The game's own tooltip only says something is missing. After you equip a set, a line in chat says the same.
+- **Missing items:** a set's tooltip lists the items it can't put on, each with its slot: those **missing** (sold, mailed, destroyed, or somewhere the game can't find) and those **in your bank**. The game's own tooltip only says something is missing.
 - **Your own order:** each set's gear menu gets **Move Up**, **Move Down**, **Move to Top** and **Move to Bottom**. The list keeps your order from then on, for that character.
 
 `/emp` says which version is installed.
@@ -38,13 +38,11 @@ set "ADDONS=D:\Games\World of Warcraft\_forever_\Interface\AddOns"
 Hover a set in the Equipment Manager. Below the game's own lines:
 
 - **Missing:** (in red) each item the game can't find, with its slot on the right (*Finger*, *Trinket*).
-- **In your bank:** (in gold) each item that's in your bank or its bags.
+- **In your bank:** (in gold) each item you have in your bank or its bags, as of your last visit there (the game itself calls those missing while you're away from the bank).
 
 Items you're wearing or carrying, slots the set ignores, and slots it keeps empty aren't listed. A set with everything to hand shows just the game's lines. If the game hasn't loaded an item's name yet, it shows *Loading...* and the tooltip fills in a moment later. A missing slot the game doesn't name shows *Unknown item*.
 
-The same lines are added to a set's tooltip on an action button, when the game says which set it is.
-
-After a set is equipped (from the Equipment Manager, an action button or a macro), chat says what it couldn't put on: *PvP is missing [Band of Accuria].* and *PvP needs [Hand of Justice] from your bank.* Nothing is said when it put everything on. Armor left in your bags because you're in combat isn't missing, so it isn't mentioned.
+The lines are only in the Equipment Manager's tooltips, not a set's tooltip on an action button.
 
 ## Set order
 
@@ -63,7 +61,7 @@ The order is saved per character, in WoW's saved variables on the PC you play on
 
 - It reads the game's equipment sets with `C_EquipmentSet` and never changes them: no set is created, saved, renamed or deleted by the addon.
 - The game's Equipment Manager keeps the set IDs it shows in a list that each row points into. After every update of the list, the addon puts that list in your order and draws the rows on screen again (`docs/architecture.md`, "The game's code we rely on").
-- The moves are added to the game's gear menu with `Menu.ModifyMenu`, the tooltip lines with `TooltipDataProcessor`, and the chat line on `EQUIPMENT_SWAP_FINISHED`.
+- The moves are added to the game's gear menu with `Menu.ModifyMenu`, and the tooltip lines with `TooltipDataProcessor`.
 - Every hook is wrapped so an error in the addon is reported without breaking the character window. If a patch renames the game's functions it hooks, the order feature does nothing rather than erroring.
 
 Files, one folder per module (`docs/architecture.md`), in `EquipmentManagerPlus/`:
@@ -72,7 +70,7 @@ Files, one folder per module (`docs/architecture.md`), in `EquipmentManagerPlus/
 
 | File | What it does |
 | --- | --- |
-| `Core.lua` | The in-game text, the version and `/emp`, chat, running the addon's code safely from the game's hooks, and slot names |
+| `Core.lua` | The in-game text, the version and `/emp`, running the addon's code safely from the game's hooks, and slot names |
 | `Events.lua` | The events bus: how modules tell each other news without calling each other (`docs/architecture.md`); no events yet |
 | `Sets.lua` | Which of a set's items it can't put on (missing or in the bank), and items' links and icons once the game has them |
 
@@ -88,7 +86,6 @@ Files, one folder per module (`docs/architecture.md`), in `EquipmentManagerPlus/
 | File | What it does |
 | --- | --- |
 | `MissingTooltip.lua` | The Missing and In your bank lines in a set's tooltip |
-| `EquipReport.lua` | The chat line after equipping a set that couldn't put everything on |
 
 Saved data, per character (`EquipmentManagerPlusCharDB`):
 
