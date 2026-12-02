@@ -1,9 +1,10 @@
-"""Loads Equipment Manager Plus into a stubbed WoW: Forever client (real Lua
-5.1) and checks what it adds to the game's Equipment Manager.
+"""Loads EquipmentManagerPlus into a stubbed WoW: Forever client (real Lua 5.1) and
+checks it: its features, and the rules every addon built this way follows
+(docs/architecture.md, the module rules; the .toc, the README and the
+in-game text kept in step with the code).
 
-The stub mirrors Forever's own Equipment Manager list, set tooltips and
-menus (tests/wowstub.lua), but it is not the real client: anything here
-still needs checking in game.
+The stub (wowstub.lua) is not the real client: anything here still needs
+checking in game.
 
     pip install lupa
     python tests/test.py
@@ -34,7 +35,7 @@ ADDED_GLOBALS = set()   # every global the addon's files define as they load
 
 
 def client(before_load=""):
-    """A fresh client with the addon loaded. before_load runs after the stub
+    """A fresh client with EquipmentManagerPlus loaded. before_load runs after the stub
     and before the addon, to change what the addon sees at load."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute((HERE / "wowstub.lua").read_text())
@@ -49,8 +50,32 @@ def client(before_load=""):
     ADDED_GLOBALS.update(set(lua.eval(names).values()) - before)
     # The tests' handle on the addon. The game has no such global: the addon
     # keeps its table private (ns).
-    lua.globals().EMP = ns.EquipmentManagerPlus
+    lua.globals()["EquipmentManagerPlus"] = ns["EquipmentManagerPlus"]
+    lua.execute('__stub.Fire("ADDON_LOADED", "EquipmentManagerPlus")')
+    lua.execute('__stub.Fire("PLAYER_LOGIN")')
+    lua.execute('__stub.Fire("PLAYER_ENTERING_WORLD")')
     return lua.execute, lua.eval
+
+
+run, ev = client()
+
+# --- Loading -----------------------------------------------------------------
+on_disk = sorted(f.relative_to(ADDON).as_posix() for f in ADDON.rglob("*.lua"))
+check("the .toc loads every file in the addon's folders, and only those", on_disk == sorted(FILES))
+# The README's file list, one table per folder, has every file under its own.
+readme = (ADDON.parent / "README.md").read_text()
+listed = {"%s/%s" % (folder, f) for folder, table in re.findall(r"^\*\*`(\w+)/`\*\*[^\n]*\n\n((?:\|[^\n]*\n)+)", readme, re.M)
+          for f in re.findall(r"^\| `(\w+\.lua)` \|", table, re.M)}
+check("the README lists every file under its folder", listed == set(FILES))
+check("version read from the .toc", ev("EquipmentManagerPlus.VERSION") == TOC_VERSION)
+check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
+check("loads with no errors", ev("#__stub.errors") == 0)
+check("files loaded in toc order", FILES == ["Core/Core.lua", "Core/Events.lua", "Core/Sets.lua", "SetOrder/SetOrder.lua",
+      "SetOrder/OrderMenu.lua", "MissingItems/MissingTooltip.lua", "MissingItems/EquipReport.lua"])
+
+# --- The slash command -----------------------------------------------------------
+run('SlashCmdList.EQUIPMENTMANAGERPLUS("")')
+check("/emp answers with the version", any(TOC_VERSION in line for line in ev("__stub.printed").values()))
 
 
 def values(table):
@@ -69,21 +94,6 @@ __stub.AddItem(400, "Ironfoe")
 PVP = '__stub.AddSet(%d, "%s", { [1] = 100, [11] = 200, [13] = 300 }, { [1] = __stub.PLAYER + 1, [4] = 1, [11] = -1, [13] = __stub.BANK + 40, [19] = 0 })'
 WHOLE = '__stub.AddSet(%d, "%s", { [16] = 400 }, { [16] = __stub.BAGS + 5 })'
 
-run, ev = client()
-
-# --- Loading ---------------------------------------------------------------------
-check("files loaded in toc order", FILES == ["Core/Core.lua", "Core/Sets.lua", "SetOrder/SetOrder.lua",
-      "SetOrder/OrderMenu.lua", "MissingItems/MissingTooltip.lua", "MissingItems/EquipReport.lua"])
-on_disk = sorted(f.relative_to(ADDON).as_posix() for f in ADDON.rglob("*.lua"))
-check("the .toc loads every file in the addon's folders, and only those", on_disk == sorted(FILES))
-# The README's file list, one table per folder, has every file under its own.
-readme = (ADDON.parent / "README.md").read_text()
-listed = {"%s/%s" % (folder, f) for folder, table in re.findall(r"^\*\*`(\w+)/`\*\*[^\n]*\n\n((?:\|[^\n]*\n)+)", readme, re.M)
-          for f in re.findall(r"^\| `(\w+\.lua)` \|", table, re.M)}
-check("the README lists every file under its folder", listed == set(FILES))
-check("version read from the .toc", ev("EMP.VERSION") == TOC_VERSION)
-check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
-check("loading causes no errors", ev("#__stub.errors") == 0)
 
 # =============================================================================
 # Missing items: the set's tooltip
@@ -111,11 +121,11 @@ run('__stub.sets[1].locations[17] = nil')
 
 # Item info not here yet: Loading..., then drawn again once it arrives.
 run, ev = client()
-run(ITEMS + PVP % (0, "PvP") + '; __stub.items[200].cached = false; __stub.items[300].cached = false')
+run(ITEMS + PVP % (0, "PvP") + '; __stub.items["item:200"].cached = false; __stub.items["item:300"].cached = false')
 run("__stub.ShowPane(); __stub.HoverRow('PvP')")
 lines = values(ev("__stub.TooltipText()"))
 check("item info not here yet: Loading... in its place", lines[4] == "Loading... | Finger" and lines[7] == "Loading... | Trinket")
-run("__stub.LoadItem(200); __stub.LoadItem(300)")
+run('__stub.LoadItem("item:200"); __stub.LoadItem("item:300")')
 check("...not drawn again until the batch is in", ev("__stub.rebuilds") == 0)
 run("__stub.RunTimers()")
 lines = values(ev("__stub.TooltipText()"))
@@ -123,10 +133,10 @@ check("...then drawn again once, with the items", ev("__stub.rebuilds") == 1
       and lines[4] == "|T1200:0|t %s | Finger" % ev("__stub.Link(200)") and lines[7].startswith("|T1300:0|t"))
 
 # Arriving after the tooltip closed, or moved on to something else.
-run('__stub.items[200].cached = false; __stub.HoverRow("PvP"); GameTooltip:Hide(); __stub.LoadItem(200); __stub.RunTimers()')
+run('__stub.items["item:200"].cached = false; __stub.HoverRow("PvP"); GameTooltip:Hide(); __stub.LoadItem("item:200"); __stub.RunTimers()')
 check("arriving after the tooltip closed: not drawn again", ev("__stub.rebuilds") == 1)
 run(WHOLE % (1, "Dungeon") + '; __stub.ShowPane()')
-run('__stub.items[200].cached = false; __stub.HoverRow("PvP"); __stub.HoverRow("Dungeon"); __stub.LoadItem(200); __stub.RunTimers()')
+run('__stub.items["item:200"].cached = false; __stub.HoverRow("PvP"); __stub.HoverRow("Dungeon"); __stub.LoadItem("item:200"); __stub.RunTimers()')
 check("...or after it moved on to another set: not drawn again", ev("__stub.rebuilds") == 1
       and values(ev("__stub.TooltipText()")) == ["Dungeon"])
 
@@ -147,20 +157,20 @@ check("no errors from tooltips", ev("#__stub.errors") == 0)
 run, ev = client()
 run(ITEMS + PVP % (0, "PvP") + "; " + WHOLE % (1, "Dungeon"))
 run('__stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 0)')
-chat = values(ev("__stub.chat"))
+chat = values(ev("__stub.printed"))
 check("equipping a set that's missing items: says which, and which are in the bank",
       chat == ["|cffffd100Equipment Manager Plus:|r PvP is missing %s." % ev("__stub.Link(200)"),
                "|cffffd100Equipment Manager Plus:|r PvP needs %s from your bank." % ev("__stub.Link(300)")])
-run('__stub.chat = {}; __stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 1)')
-check("...nothing for a set that put everything on", len(values(ev("__stub.chat"))) == 0)
+run('__stub.printed = {}; __stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 1)')
+check("...nothing for a set that put everything on", len(values(ev("__stub.printed"))) == 0)
 run('__stub.Fire("EQUIPMENT_SWAP_FINISHED", false, nil); __stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 9)')
-check("...nor for a swap without a set, or a set deleted since", len(values(ev("__stub.chat"))) == 0)
-run('__stub.items[200].cached = false; __stub.items[300].cached = false; __stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 0)')
-check("item info not here yet: waits rather than saying half", len(values(ev("__stub.chat"))) == 0)
-run('__stub.LoadItem(200); __stub.RunTimers()')
-check("...still waiting for the rest", len(values(ev("__stub.chat"))) == 0)
-run('__stub.LoadItem(300); __stub.RunTimers()')
-check("...then says it, once", len(values(ev("__stub.chat"))) == 2 and "PvP is missing" in ev("__stub.chat[1]"))
+check("...nor for a swap without a set, or a set deleted since", len(values(ev("__stub.printed"))) == 0)
+run('__stub.items["item:200"].cached = false; __stub.items["item:300"].cached = false; __stub.Fire("EQUIPMENT_SWAP_FINISHED", true, 0)')
+check("item info not here yet: waits rather than saying half", len(values(ev("__stub.printed"))) == 0)
+run('__stub.LoadItem("item:200"); __stub.RunTimers()')
+check("...still waiting for the rest", len(values(ev("__stub.printed"))) == 0)
+run('__stub.LoadItem("item:300"); __stub.RunTimers()')
+check("...then says it, once", len(values(ev("__stub.printed"))) == 2 and "PvP is missing" in ev("__stub.printed[1]"))
 check("no errors from the chat report", ev("#__stub.errors") == 0)
 
 # =============================================================================
@@ -252,29 +262,34 @@ check("the game's list code renamed: loads without errors, adds no menu items",
       ev("#__stub.errors") == 0 and run('MenuUtil.CreateContextMenu(PaperDollFrame.EquipmentManagerPane, function(_, root) root:SetTag("MENU_PAPERDOLL_FRAME") end)') is None
       and values(ev("__stub.MenuTexts()")) == [])
 
+
 # =============================================================================
-# Architecture (docs/architecture.md)
+# The rules (docs/architecture.md). Keep these at the end of the file.
 # =============================================================================
+
+# --- Modules -------------------------------------------------------------------
 # Every call one file makes into another module is checked against the rules:
 # calls go down the layers, across between features only along the allowed
 # links, never up; and only to names on the target module's list of public
-# APIs, read from the architecture document. A file that's added must be given
-# its module by its folder; a folder that's added needs its module here (and in
-# the architecture document).
+# APIs, read from the architecture document. A file's module is its folder;
+# a folder that's added needs its module here (and in the architecture
+# document).
 MODULE_FOLDER = {"Core": "Core", "SetOrder": "Set Order", "MissingItems": "Missing Items"}
 MODULE_OF = {name: MODULE_FOLDER[name.split("/")[0]] for name in FILES
              if "/" in name and name.split("/")[0] in MODULE_FOLDER}
 LAYER = {"Core": 0, "Set Order": 1, "Missing Items": 1}
-# Feature to feature (the architecture document's rule 2): none yet.
+# Feature to feature (the architecture document's rule 2), as ("From", "To").
 ALLOWED_ACROSS = set()
 ARCHITECTURE = (ADDON.parent / "docs" / "architecture.md").read_text()
 
 
 def public_apis():
-    """{ module: { "Table.name" } }, from the document's list."""
+    """{ module: { "Table.name" or "Table.*" } }, from the document's list."""
     section = ARCHITECTURE.split("## Public APIs", 1)[1].split("\n## ", 1)[0]
-    return {module: set(re.findall(r"`([\w.*]+)`", names))
-            for module, names in re.findall(r"^- \*\*(.+?)\*\*: (.+)$", section, re.M)}
+    apis = {}
+    for module, names in re.findall(r"^- \*\*(.+?)\*\*: (.+)$", section, re.M):
+        apis[module] = set(re.findall(r"`([\w.*]+)`", names))
+    return apis
 
 
 def module_tables():
@@ -286,17 +301,13 @@ def module_tables():
     return owner
 
 
-def code_of(name):
-    return re.sub(r"--[^\n]*", "", (ADDON / name).read_text())
-
-
 def module_calls():
     """{ (from file, to file, "Table.name") }: every use a file makes of another
     file's module table, directly (EquipmentManagerPlus.X.f) or through a local alias."""
     owner = module_tables()
     calls = set()
     for name in FILES:
-        code = code_of(name)
+        code = re.sub(r"--[^\n]*", "", (ADDON / name).read_text())
         uses = re.findall(r"EquipmentManagerPlus\.([A-Z]\w+)[.:](\w+)", code)
         for alias, table in re.findall(r"local\s+(\w+)\s*=\s*EquipmentManagerPlus\.([A-Z]\w+)\b(?![.:])", code):
             uses += [(table, field) for field in re.findall(r"(?<![\w.])" + alias + r"[.:](\w+)", code)]
@@ -314,7 +325,8 @@ def breaks_rules(source, target, used, apis):
         return "upward"
     if LAYER[b] == LAYER[a] and (a, b) not in ALLOWED_ACROSS:
         return "across without an allowed link"
-    if used not in apis.get(b, set()):
+    api = apis.get(b, set())
+    if used not in api and used.split(".")[0] + ".*" not in api:
         return "not in %s's public API" % b
     return None
 
@@ -334,41 +346,45 @@ if not unplaced:
     def defines(module, name):
         return re.search(r"(?:function\s+%s\s*\(|^%s\s*=)" % (re.escape(name), re.escape(name)), sources[module], re.M)
     stale = sorted(name for module, names in apis.items() for name in names
-                   if not defines(module, name)
-                   or not name.startswith("EquipmentManagerPlus.") and not (name.split(".")[0] in owner
-                   and MODULE_OF[owner[name.split(".")[0]]] == module))
+                   if name.startswith("EquipmentManagerPlus.") and not (module == "Core" and defines(module, name))
+                   or not name.endswith(".*") and not name.startswith("EquipmentManagerPlus.")
+                   and not (name.split(".")[0] in owner and MODULE_OF[owner[name.split(".")[0]]] == module
+                            and defines(module, name)))
     check("every name on the public API lists is defined by its module" + (" (%s)" % ", ".join(stale) if stale else ""),
           not stale)
-    # The addon's own table (EquipmentManagerPlus.X that isn't a module
-    # table) is Core's: only Core puts things there, and another module uses
-    # only what Core's list names.
+    # The addon's own table (EquipmentManagerPlus.X that isn't a module table) is Core's:
+    # only Core puts things there, and another module uses only what Core's
+    # list names, as EquipmentManagerPlus.X.
     root = {}
     for name in FILES:
-        code = code_of(name)
-        for field in (re.findall(r"^function\s+EquipmentManagerPlus\.(\w+)\s*\(", code, re.M)
-                      + re.findall(r"^EquipmentManagerPlus\.(\w+)\s*=", code, re.M)):
+        code = re.sub(r"--[^\n]*", "", (ADDON / name).read_text())
+        for field in re.findall(r"^function\s+EquipmentManagerPlus\.(\w+)\s*\(", code, re.M) + re.findall(r"^EquipmentManagerPlus\.(\w+)\s*=", code, re.M):
             if field not in owner:
                 root.setdefault(field, set()).add(name)
     outside = sorted("%s (%s)" % (field, ", ".join(sorted(files))) for field, files in root.items()
                      if any(MODULE_OF[f] != "Core" for f in files))
     check("only Core puts things on the addon's own table" + (" (%s)" % "; ".join(outside) if outside else ""), not outside)
     unlisted = sorted({"%s>EquipmentManagerPlus.%s" % (name, field) for name in FILES if MODULE_OF[name] != "Core"
-                       for field in re.findall(r"EquipmentManagerPlus\.(\w+)", code_of(name))
+                       for field in re.findall(r"EquipmentManagerPlus\.(\w+)", re.sub(r"--[^\n]*", "", (ADDON / name).read_text()))
                        if field in root and "EquipmentManagerPlus." + field not in apis["Core"]})
-    check("other modules use only the names Core lists on the addon's own table" + (" (%s)" % "; ".join(unlisted) if unlisted else ""),
-          not unlisted)
+    check("other modules use only the names Core lists on the addon's own table"
+          + (" (%s)" % "; ".join(unlisted) if unlisted else ""), not unlisted)
 
-# No global table: the addon's own is private (rule 5). Its only global is
-# the saved variable.
+# --- Globals ---------------------------------------------------------------------
+# No global addon table: it's private (ns). Its globals are only what the game
+# needs by name: saved variables, the slash command, named frames.
 check("the addon defines no global EquipmentManagerPlus", "EquipmentManagerPlus" not in ADDED_GLOBALS)
-stray = sorted(g for g in ADDED_GLOBALS if g != "EquipmentManagerPlusCharDB")
-check("its only global is its saved variable" + (" (%s)" % ", ".join(stray) if stray else ""), not stray)
+stray = sorted(g for g in ADDED_GLOBALS if g not in ("EquipmentManagerPlusDB", "EquipmentManagerPlusCharDB")
+               and not re.match(r"^SLASH_EQUIPMENTMANAGERPLUS\d$", g) and not re.match(r"^EquipmentManagerPlus\w+(Button|Frame|Panel)$", g))
+check("its only globals are saved variables, the slash command and named frames" + (" (%s)" % ", ".join(stray) if stray else ""),
+      not stray)
 
-# Test-only helpers live under Module._test (rule 7): the addon itself never
-# reaches them, and none is left behind that no test uses.
+# --- Test-only helpers -------------------------------------------------------------
+# They live under Module._test: the addon itself never reaches them, and none
+# is left behind that no test uses.
 helpers, misuse = set(), []
 for name in FILES:
-    code = code_of(name)
+    code = re.sub(r"--[^\n]*", "", (ADDON / name).read_text())
     helpers |= set(re.findall(r"^function\s+(\w+\._test\.\w+)\s*\(", code, re.M))
     rest = re.sub(r"^\w+\._test = \{\}$|^function\s+\w+\._test\.\w+\s*\(", "", code, flags=re.M)
     misuse += ["%s:%d" % (name, rest.count("\n", 0, m.start()) + 1) for m in re.finditer(r"\b_test\b", rest)]
@@ -377,11 +393,44 @@ tests = pathlib.Path(__file__).read_text()
 unused = sorted(h for h in helpers if not re.search(r"\b%s\._test\.%s\b" % (re.escape(h.split(".")[0]), h.split(".")[2]), tests))
 check("every test-only helper is used by a test" + (" (unused: %s)" % ", ".join(unused) if unused else ""), not unused)
 
+# --- The events bus -------------------------------------------------------------------
+run, ev = client()
+run('''
+    EquipmentManagerPlus.Events.KNOWN.TestHappened = true
+    __got = {}
+    EquipmentManagerPlus.Events.Listen("TestHappened", function(a, b) table.insert(__got, "a" .. a .. "x" .. b) end)
+    EquipmentManagerPlus.Events.Listen("TestHappened", function() error("listener broke") end)
+    EquipmentManagerPlus.Events.Listen("TestHappened", function(a, b, extra) table.insert(__got, "b" .. tostring(extra)) end)
+    EquipmentManagerPlus.Events.Send("TestHappened", 7, 3, nil)
+''')
+check("an event reaches every listener, in order, with its arguments, a broken one reported but not stopping the rest",
+      list(ev("__got").values()) == ["a7x3", "bnil"] and ev("#__stub.errors") == 1)
+misspelt = ev('(function() return select(2, pcall(EquipmentManagerPlus.Events.Send, "TestHapened")) end)()')
+check("a misspelt event name is an error, not silence", "unknown event TestHapened" in str(misspelt))
+run('''
+    __n = 0
+    local function count() __n = __n + 1 end
+    EquipmentManagerPlus.Events.Listen("TestHappened", count)
+    EquipmentManagerPlus.Events.Unlisten("TestHappened", count)
+    EquipmentManagerPlus.Events.Send("TestHappened", 1, 1)
+''')
+check("a listener that stops listening hears nothing more", ev("__n") == 0)
+known = set(re.findall(r"^    (\w+) = true,", (ADDON / "Core" / "Events.lua").read_text(), re.M))
+documented = set(re.findall(r"^\| `(\w+)` \|", ARCHITECTURE, re.M))
+check("the events the bus knows are the ones the architecture document lists", known == documented)
+code = "".join(re.sub(r"--[^\n]*", "", (ADDON / name).read_text()) for name in FILES)
+silent = sorted(e for e in known if not re.search(r'Send\("%s"' % e, code))
+unheard = sorted(e for e in known if not re.search(r'Listen\("%s"' % e, code))
+check("every event is sent somewhere and heard somewhere" + (" (never sent: %s; never heard: %s)" % (silent, unheard)
+      if silent or unheard else ""), not silent and not unheard)
+
+# --- In-game text ------------------------------------------------------------------------
 # Every string in L is used somewhere.
 sources = "".join((ADDON / name).read_text() for name in FILES)
 keys = re.findall(r"^    ([A-Z][A-Z0-9_]+) = ", (ADDON / "Core" / "Core.lua").read_text(), re.M)
 unused = [k for k in keys if not re.search(r"L\.%s\b" % k, sources)]
 check("every string in L is used" + (" (unused: %s)" % ", ".join(unused) if unused else ""), not unused)
+
 
 print()
 failed = [label for label, ok in results if not ok]

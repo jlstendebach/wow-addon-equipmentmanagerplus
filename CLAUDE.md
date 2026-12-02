@@ -12,9 +12,15 @@ feature, so a rejected idea isn't tried again by accident.
 call each other, and the game's code we rely on: read it before adding a
 file or making one part of the addon use another, and keep it up to date.
 
-The addon is built the way Vendor Profit is
-(`wow-addon-vendorprofit/docs/addon-playbook.md`). When a lesson about the
-game is learned here, add it to that playbook too.
+This addon is built the way all of Josh's addons are: read
+`C:\Users\Josh\Dropbox\Projects\personal\wow-addon-development\playbook.md`
+(and its `forever-notes.md` and `ui-principles.md`) before starting work.
+Missing tooling or tests come from its `template/` (run `new-addon.py` into
+a scratch folder with this addon's names and copy what's missing). Vendor
+Profit (`wow-addon-vendorprofit`) is the worked example: look at it for a
+full-size version, but don't copy its features or edit its files. When you
+learn something about the game, or a better way to work, say so, so Josh
+can add it to `wow-addon-development`.
 
 ## Rules
 
@@ -54,8 +60,9 @@ game is learned here, add it to that playbook too.
   which parts depend on game behavior you couldn't check, and what to look
   for in game. Never claim something works in game unless it was seen there.
 - **Explain causes.** For a bug, say what actually went wrong before the fix.
-- **Keep the look consistent.** What the addon adds matches the game's own
-  Equipment Manager: its menus, its tooltip colors, its wording.
+- **Keep the look consistent.** Follow `ui-principles.md`: what the addon
+  adds matches the game's own Equipment Manager (its menus, its tooltip
+  colors, its wording).
 - **Comments say why.** Each file starts with what it's for; comments explain
   reasons and game quirks, not what the code obviously does.
 - **Short replies.** End with what changed (a few bullets at most), what to
